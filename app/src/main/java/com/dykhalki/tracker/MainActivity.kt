@@ -22,6 +22,7 @@ import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.ProgressBar
 import android.widget.Toast
+import androidx.browser.customtabs.CustomTabsIntent
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -46,6 +47,19 @@ class MainActivity : Activity() {
 
     private lateinit var web: WebView
     private lateinit var progress: ProgressBar
+    private var fallbackShown = false
+
+    /** Открывает таблицу во вкладке браузера (с вашими cookie и без проверки на «встроенный браузер»). */
+    private fun openExternally() {
+        try {
+            CustomTabsIntent.Builder().build().launchUrl(this, Uri.parse(SHEET_URL))
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SHEET_URL)))
+            } catch (_: ActivityNotFoundException) {
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,12 +70,7 @@ class MainActivity : Activity() {
 
         findViewById<Button>(R.id.btnReload).setOnClickListener { web.reload() }
         findViewById<Button>(R.id.btnDownload).setOnClickListener { downloadXlsx() }
-        findViewById<Button>(R.id.btnBrowser).setOnClickListener {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SHEET_URL)))
-            } catch (_: ActivityNotFoundException) {
-            }
-        }
+        findViewById<Button>(R.id.btnBrowser).setOnClickListener { openExternally() }
 
         setupWebView()
 
@@ -123,11 +132,24 @@ class MainActivity : Activity() {
                 request: WebResourceRequest,
                 error: WebResourceError
             ) {
-                if (request.isForMainFrame) {
+                if (!request.isForMainFrame) return
+                val looksLikeCaptcha =
+                    request.url.toString().contains("captcha", ignoreCase = true) ||
+                            error.description.toString().contains("RESPONSE_CODE_FAILURE")
+                if (looksLikeCaptcha && !fallbackShown) {
+                    // Яндекс показал проверку, которую встроенное окно не открывает.
+                    // Открываем таблицу во вкладке обычного браузера.
+                    fallbackShown = true
                     Toast.makeText(
                         this@MainActivity,
-                        "Страница не открылась (возможно, Яндекс просит проверку). " +
-                                "Нажмите «В браузере».",
+                        "Яндекс просит проверку. Открываю таблицу в браузере.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    openExternally()
+                } else {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Страница не открылась. Нажмите «В браузере».",
                         Toast.LENGTH_LONG
                     ).show()
                 }

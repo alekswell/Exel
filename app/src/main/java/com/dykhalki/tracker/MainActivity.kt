@@ -51,6 +51,15 @@ class MainActivity : Activity() {
 
     /** Открывает таблицу во вкладке браузера (с вашими cookie и без проверки на «встроенный браузер»). */
     private fun openExternally() {
+        // Сначала Яндекс Браузер и приложение Яндекс Диск (если установлены),
+        // потом вкладка браузера по умолчанию
+        for (pkg in listOf("com.yandex.browser", "ru.yandex.disk")) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SHEET_URL)).setPackage(pkg))
+                return
+            } catch (_: Exception) {
+            }
+        }
         try {
             CustomTabsIntent.Builder().build().launchUrl(this, Uri.parse(SHEET_URL))
         } catch (_: Exception) {
@@ -162,6 +171,28 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String?) {
                 progress.visibility = View.GONE
                 CookieManager.getInstance().flush()
+
+                // Старый движок WebView (например, на Huawei) может показать белый экран
+                // без ошибки. Через 6 секунд проверяем, есть ли на странице текст.
+                if (url != null && url.contains("yandex") && !fallbackShown) {
+                    view.postDelayed({
+                        if (fallbackShown || isFinishing) return@postDelayed
+                        view.evaluateJavascript(
+                            "(document.body ? document.body.innerText.trim().length : 0)"
+                        ) { result ->
+                            val textLength = result?.trim('"')?.toIntOrNull() ?: 0
+                            if (textLength < 10 && !fallbackShown) {
+                                fallbackShown = true
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "Страница не отрисовалась. Открываю таблицу в браузере.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                openExternally()
+                            }
+                        }
+                    }, 6000)
+                }
             }
         }
 

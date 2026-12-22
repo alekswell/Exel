@@ -12,6 +12,7 @@ import android.os.Environment
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -52,6 +53,12 @@ class MainActivity : Activity() {
 
         findViewById<Button>(R.id.btnReload).setOnClickListener { web.reload() }
         findViewById<Button>(R.id.btnDownload).setOnClickListener { downloadXlsx() }
+        findViewById<Button>(R.id.btnBrowser).setOnClickListener {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SHEET_URL)))
+            } catch (_: ActivityNotFoundException) {
+            }
+        }
 
         setupWebView()
 
@@ -72,7 +79,7 @@ class MainActivity : Activity() {
         s.builtInZoomControls = true
         s.displayZoomControls = false
         // Убираем пометку WebView, чтобы страницы Яндекса вели себя как в обычном браузере
-        s.userAgentString = s.userAgentString.replace("; wv", "")
+        s.userAgentString = s.userAgentString.replace("; wv", "").replace(" Version/4.0", "")
 
         val cookies = CookieManager.getInstance()
         cookies.setAcceptCookie(true)
@@ -97,6 +104,21 @@ class MainActivity : Activity() {
                 } catch (_: ActivityNotFoundException) {
                 }
                 return true
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError
+            ) {
+                if (request.isForMainFrame) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Страница не открылась (возможно, Яндекс просит проверку). " +
+                                "Нажмите «В браузере».",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {

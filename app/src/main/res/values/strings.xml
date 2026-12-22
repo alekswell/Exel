@@ -2,5 +2,6 @@
 <resources>
     <string name="app_name">Дыхалки</string>
     <string name="reload">Обновить</string>
+    <string name="open_browser">В браузере</string>
     <string name="download_xlsx">Скачать .xlsx</string>
 </resources>

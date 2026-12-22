@@ -1,12 +1,15 @@
 package com.dykhalki.tracker
 
+import android.Manifest
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.view.View
@@ -61,6 +64,15 @@ class MainActivity : Activity() {
         }
 
         setupWebView()
+
+        // Уведомления об изменениях в таблице
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+        ChangeWorker.schedule(this)
 
         if (savedInstanceState == null) {
             web.loadUrl(SHEET_URL)
@@ -175,6 +187,18 @@ class MainActivity : Activity() {
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
         (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
         Toast.makeText(this, "Скачивание началось. Файл будет в папке «Загрузки»", Toast.LENGTH_LONG).show()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Открыли приложение: считаем текущее состояние таблицы увиденным
+        ChangeWorker.markSeen(this, 0)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Закрыли: через минуту снова запоминаем состояние, чтобы не уведомлять о своих правках
+        ChangeWorker.markSeen(this, 60)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

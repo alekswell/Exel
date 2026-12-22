@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Дыхалки</string>
+    <string name="reload">Обновить</string>
+    <string name="download_xlsx">Скачать .xlsx</string>
+</resources>
